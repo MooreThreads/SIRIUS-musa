@@ -10,7 +10,7 @@ install(TARGETS sirius.scf RUNTIME DESTINATION "${CMAKE_INSTALL_PREFIX}/bin")
 
 # Register verification tests as well
 set(SIRIUS_SCF_LABELS cpu_serial cpu_band_parallel)
-if(SIRIUS_USE_CUDA OR SIRIUS_USE_ROCM)
+if(SIRIUS_USE_CUDA OR SIRIUS_USE_ROCM OR SIRIUS_USE_MUSA)
     set(SIRIUS_SCF_LABELS ${SIRIUS_SCF_LABELS} gpu_serial gpu_band_parallel gpu_k_point_parallel)
 endif()
 set(SIRIUS_SCF_FLAGS_gpu_serial           --control.processing_unit=gpu --control.std_evp_solver_name=cusolver --control.gen_evp_solver_name=cusolver)

@@ -21,7 +21,7 @@ namespace acc {
 int
 num_devices()
 {
-#if defined(SIRIUS_CUDA) || defined(SIRIUS_ROCM)
+#if defined(SIRIUS_CUDA) || defined(SIRIUS_ROCM) || defined(SIRIUS_MUSA)
     static std::atomic<int> count(-1);
     if (count.load(std::memory_order_relaxed) == -1) {
         int c;

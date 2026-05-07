@@ -26,6 +26,10 @@
 #include "core/acc/cusolver.hpp"
 #endif
 
+#if defined(SIRIUS_GPU) && defined(SIRIUS_MUSA)
+#include "core/acc/musolver.hpp"
+#endif
+
 #if defined(SIRIUS_DLAF)
 #include "core/la/dlaf.hpp"
 #endif
@@ -2185,6 +2189,150 @@ class Eigensolver_cuda : public Eigensolver
     {
         return solve(matrix_size__, matrix_size__, A__, B__, eval__, Z__);
     }
+};
+#elif defined(SIRIUS_MUSA)
+class Eigensolver_cuda : public Eigensolver
+{
+  private:
+    template <class T>
+    int
+    genevp(ftn_int matrix_size__, int nev__, dmatrix<T>& A__, dmatrix<T>& B__, real_type<T>* eval__, dmatrix<T>& Z__)
+    {
+        auto evect = MUBLAS_EVECT_ORIGINAL;
+        auto itype = MUBLAS_EFORM_AX;
+        auto uplo  = MUBLAS_FILL_MODE_LOWER;
+        auto& handle = acc::cusolver::cusolver_handle();
+
+        auto& mpd = get_memory_pool(memory_t::device);
+        auto w    = mpd.get_unique_ptr<real_type<T>>(matrix_size__);
+        auto work = mpd.get_unique_ptr<real_type<T>>(matrix_size__);
+        acc::copyin(A__.at(memory_t::device), A__.ld(), A__.at(memory_t::host), A__.ld(), matrix_size__, matrix_size__);
+        acc::copyin(B__.at(memory_t::device), B__.ld(), B__.at(memory_t::host), B__.ld(), matrix_size__, matrix_size__);
+
+        int info_val;
+        auto dinfo = mpd.get_unique_ptr<int>(1);
+
+        if constexpr (std::is_same_v<T, double>) {
+            CALL_CUSOLVER(musolverDnDsygvd, (handle, itype, evect, uplo, matrix_size__,
+                          reinterpret_cast<double*>(A__.at(memory_t::device)), A__.ld(),
+                          reinterpret_cast<double*>(B__.at(memory_t::device)), B__.ld(),
+                          reinterpret_cast<double*>(w.get()), reinterpret_cast<double*>(work.get()), dinfo.get()));
+        } else if constexpr (std::is_same_v<T, float>) {
+            CALL_CUSOLVER(musolverDnSsygvd, (handle, itype, evect, uplo, matrix_size__,
+                          reinterpret_cast<float*>(A__.at(memory_t::device)), A__.ld(),
+                          reinterpret_cast<float*>(B__.at(memory_t::device)), B__.ld(),
+                          reinterpret_cast<float*>(w.get()), reinterpret_cast<float*>(work.get()), dinfo.get()));
+        } else if constexpr (std::is_same_v<T, std::complex<double>>) {
+            CALL_CUSOLVER(musolverDnZhegvd, (handle, itype, evect, uplo, matrix_size__,
+                          reinterpret_cast<muDoubleComplex*>(A__.at(memory_t::device)), A__.ld(),
+                          reinterpret_cast<muDoubleComplex*>(B__.at(memory_t::device)), B__.ld(),
+                          reinterpret_cast<double*>(w.get()), reinterpret_cast<double*>(work.get()), dinfo.get()));
+        } else if constexpr (std::is_same_v<T, std::complex<float>>) {
+            CALL_CUSOLVER(musolverDnChegvd, (handle, itype, evect, uplo, matrix_size__,
+                          reinterpret_cast<muComplex*>(A__.at(memory_t::device)), A__.ld(),
+                          reinterpret_cast<muComplex*>(B__.at(memory_t::device)), B__.ld(),
+                          reinterpret_cast<float*>(w.get()), reinterpret_cast<float*>(work.get()), dinfo.get()));
+        }
+
+        acc::copyout(&info_val, dinfo.get(), 1);
+        if (!info_val) {
+            acc::copyout(eval__, w.get(), nev__);
+            acc::copyout(Z__.at(memory_t::host), Z__.ld(), A__.at(memory_t::device), A__.ld(), matrix_size__, nev__);
+        }
+        return info_val;
+    }
+
+    template <class T>
+    int
+    stdevp(ftn_int matrix_size__, int nev__, dmatrix<T>& A__, real_type<T>* eval__, dmatrix<T>& Z__)
+    {
+        auto evect   = MUBLAS_EVECT_ORIGINAL;
+        auto uplo    = MUBLAS_FILL_MODE_LOWER;
+        auto& handle = acc::cusolver::cusolver_handle();
+
+        auto& mpd = get_memory_pool(memory_t::device);
+        auto w    = mpd.get_unique_ptr<real_type<T>>(matrix_size__);
+        auto work = mpd.get_unique_ptr<real_type<T>>(matrix_size__);
+        acc::copyin(A__.at(memory_t::device), A__.ld(), A__.at(memory_t::host), A__.ld(), matrix_size__, matrix_size__);
+
+        int info_val;
+        auto dinfo = mpd.get_unique_ptr<int>(1);
+
+        if constexpr (std::is_same_v<T, double>) {
+            CALL_CUSOLVER(musolverDnDsyevd, (handle, evect, uplo, matrix_size__,
+                          reinterpret_cast<double*>(A__.at(memory_t::device)), A__.ld(),
+                          reinterpret_cast<double*>(w.get()), reinterpret_cast<double*>(work.get()), dinfo.get(), nullptr));
+        } else if constexpr (std::is_same_v<T, float>) {
+            CALL_CUSOLVER(musolverDnSsyevd, (handle, evect, uplo, matrix_size__,
+                          reinterpret_cast<float*>(A__.at(memory_t::device)), A__.ld(),
+                          reinterpret_cast<float*>(w.get()), reinterpret_cast<float*>(work.get()), dinfo.get(), nullptr));
+        } else if constexpr (std::is_same_v<T, std::complex<double>>) {
+            CALL_CUSOLVER(musolverDnZheevd, (handle, evect, uplo, matrix_size__,
+                          reinterpret_cast<muDoubleComplex*>(A__.at(memory_t::device)), A__.ld(),
+                          reinterpret_cast<double*>(w.get()), reinterpret_cast<double*>(work.get()), dinfo.get(), nullptr));
+        } else if constexpr (std::is_same_v<T, std::complex<float>>) {
+            CALL_CUSOLVER(musolverDnCheevd, (handle, evect, uplo, matrix_size__,
+                          reinterpret_cast<muComplex*>(A__.at(memory_t::device)), A__.ld(),
+                          reinterpret_cast<float*>(w.get()), reinterpret_cast<float*>(work.get()), dinfo.get(), nullptr));
+        }
+
+        acc::copyout(&info_val, dinfo.get(), 1);
+        if (!info_val) {
+            acc::copyout(eval__, w.get(), nev__);
+            acc::copyout(Z__.at(memory_t::host), Z__.ld(), A__.at(memory_t::device), A__.ld(), matrix_size__, nev__);
+        }
+        return info_val;
+    }
+
+  public:
+    Eigensolver_cuda()
+        : Eigensolver(ev_solver_t::cusolver, false, memory_t::host_pinned, memory_t::device)
+    {
+    }
+
+    int solve(ftn_int matrix_size__, int nev__, dmatrix<float>& A__, float* eval__, dmatrix<float>& Z__) override
+    { PROFILE("Eigensolver_musa|ssyevd"); return stdevp(matrix_size__, nev__, A__, eval__, Z__); }
+
+    int solve(ftn_int matrix_size__, int nev__, dmatrix<double>& A__, double* eval__, dmatrix<double>& Z__) override
+    { PROFILE("Eigensolver_musa|dsyevd"); return stdevp(matrix_size__, nev__, A__, eval__, Z__); }
+
+    int solve(ftn_int matrix_size__, int nev__, dmatrix<std::complex<float>>& A__, float* eval__,
+              dmatrix<std::complex<float>>& Z__) override
+    { PROFILE("Eigensolver_musa|cheevd"); return stdevp(matrix_size__, nev__, A__, eval__, Z__); }
+
+    int solve(ftn_int matrix_size__, int nev__, dmatrix<std::complex<double>>& A__, double* eval__,
+              dmatrix<std::complex<double>>& Z__) override
+    { PROFILE("Eigensolver_musa|zheevd"); return stdevp(matrix_size__, nev__, A__, eval__, Z__); }
+
+    int solve(ftn_int matrix_size__, int nev__, dmatrix<double>& A__, dmatrix<double>& B__, double* eval__,
+              dmatrix<double>& Z__) override
+    { PROFILE("Eigensolver_musa|dsygvd"); return genevp(matrix_size__, nev__, A__, B__, eval__, Z__); }
+
+    int solve(ftn_int matrix_size__, int nev__, dmatrix<float>& A__, dmatrix<float>& B__, float* eval__,
+              dmatrix<float>& Z__) override
+    { PROFILE("Eigensolver_musa|ssygvd"); return genevp(matrix_size__, nev__, A__, B__, eval__, Z__); }
+
+    int solve(ftn_int matrix_size__, int nev__, dmatrix<std::complex<double>>& A__, dmatrix<std::complex<double>>& B__,
+              double* eval__, dmatrix<std::complex<double>>& Z__) override
+    { PROFILE("Eigensolver_musa|zhegvd"); return genevp(matrix_size__, nev__, A__, B__, eval__, Z__); }
+
+    int solve(ftn_int matrix_size__, int nev__, dmatrix<std::complex<float>>& A__, dmatrix<std::complex<float>>& B__,
+              float* eval__, dmatrix<std::complex<float>>& Z__) override
+    { PROFILE("Eigensolver_musa|chegvd"); return genevp(matrix_size__, nev__, A__, B__, eval__, Z__); }
+
+    int solve(ftn_int matrix_size__, dmatrix<double>& A__, dmatrix<double>& B__, double* eval__, dmatrix<double>& Z__) override
+    { return solve(matrix_size__, matrix_size__, A__, B__, eval__, Z__); }
+
+    int solve(ftn_int matrix_size__, dmatrix<float>& A__, dmatrix<float>& B__, float* eval__, dmatrix<float>& Z__) override
+    { return solve(matrix_size__, matrix_size__, A__, B__, eval__, Z__); }
+
+    int solve(ftn_int matrix_size__, dmatrix<std::complex<double>>& A__, dmatrix<std::complex<double>>& B__,
+              double* eval__, dmatrix<std::complex<double>>& Z__) override
+    { return solve(matrix_size__, matrix_size__, A__, B__, eval__, Z__); }
+
+    int solve(ftn_int matrix_size__, dmatrix<std::complex<float>>& A__, dmatrix<std::complex<float>>& B__,
+              float* eval__, dmatrix<std::complex<float>>& Z__) override
+    { return solve(matrix_size__, matrix_size__, A__, B__, eval__, Z__); }
 };
 #else
 class Eigensolver_cuda : public Eigensolver

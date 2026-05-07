@@ -24,6 +24,10 @@
 #include <hip/hip_runtime.h>
 #endif
 
+#if defined(SIRIUS_MUSA)
+#include <musa_runtime.h>
+#endif
+
 /*
  * CUDA runtime calls and definitions
  */
@@ -59,6 +63,32 @@
         hipLaunchKernelGGL(__VA_ARGS__);                                                                               \
     } while (0)
 
+#endif
+
+/*
+ * MUSA runtime calls and definitions
+ */
+#ifdef SIRIUS_MUSA
+#define accLaunchKernel(kernelName, numblocks, numthreads, memperblock, streamId, ...)                                 \
+    do {                                                                                                               \
+        kernelName<<<numblocks, numthreads, memperblock, streamId>>>(__VA_ARGS__);                                     \
+    } while (0)
+
+#define hipThreadIdx_x threadIdx.x
+#define hipThreadIdx_y threadIdx.y
+#define hipThreadIdx_z threadIdx.z
+
+#define hipBlockIdx_x blockIdx.x
+#define hipBlockIdx_y blockIdx.y
+#define hipBlockIdx_z blockIdx.z
+
+#define hipBlockDim_x blockDim.x
+#define hipBlockDim_y blockDim.y
+#define hipBlockDim_z blockDim.z
+
+#define hipGridDim_x gridDim.x
+#define hipGridDim_y gridDim.y
+#define hipGridDim_z gridDim.z
 #endif
 
 #endif

@@ -19,7 +19,7 @@
 #endif
 
 #include "core/omp.hpp"
-#if defined(SIRIUS_GPU) && defined(SIRIUS_CUDA)
+#if defined(SIRIUS_GPU) && (defined(SIRIUS_CUDA) || defined(SIRIUS_MUSA))
 #include "core/acc/cusolver.hpp"
 #endif
 #include "core/la/linalg_spla.hpp"
@@ -115,6 +115,9 @@ initialize(bool call_mpi_init__ = true)
         acc::blas::xt::create_handle();
         acc::cusolver::create_handle();
 #endif
+#if defined(SIRIUS_MUSA)
+        acc::cusolver::create_handle();
+#endif
     }
     splablas::reset_handle();
 
@@ -157,6 +160,9 @@ finalize(bool call_mpi_fin__ = true, bool reset_device__ = true, bool fftw_clean
 #if defined(SIRIUS_CUDA)
         acc::cusolver::destroy_handle();
         acc::blas::xt::destroy_handle();
+#endif
+#if defined(SIRIUS_MUSA)
+        acc::cusolver::destroy_handle();
 #endif
         acc::destroy_streams();
     }

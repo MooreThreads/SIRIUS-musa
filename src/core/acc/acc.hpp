@@ -30,6 +30,15 @@
 #include <hip/hip_complex.h>
 #endif
 
+#if defined(SIRIUS_MUSA)
+#include <musa_runtime.h>
+#include <musa.h>
+#include <mublas.h>
+#include <mublasXt.h>
+#include <musa_profiler_api.h>
+#include <muComplex.h>
+#endif
+
 #include <execinfo.h>
 #include <unistd.h>
 #include <signal.h>
@@ -46,12 +55,16 @@ namespace sirius {
 #define GPU_PREFIX(x) cuda##x
 #elif defined(SIRIUS_ROCM)
 #define GPU_PREFIX(x) hip##x
+#elif defined(SIRIUS_MUSA)
+#define GPU_PREFIX(x) musa##x
 #endif
 
 #if defined(SIRIUS_CUDA)
 using acc_stream_t = cudaStream_t;
 #elif defined(SIRIUS_ROCM)
 using acc_stream_t = hipStream_t;
+#elif defined(SIRIUS_MUSA)
+using acc_stream_t = musaStream_t;
 #else
 using acc_stream_t = void*;
 #endif
@@ -60,6 +73,8 @@ using acc_stream_t = void*;
 using acc_error_t = cudaError_t;
 #elif defined(SIRIUS_ROCM)
 using acc_error_t = hipError_t;
+#elif defined(SIRIUS_MUSA)
+using acc_error_t = musaError_t;
 #else
 using acc_error_t = void;
 #endif
@@ -97,10 +112,27 @@ using acc_complex_double_t = hipDoubleComplex;
 #define accCdivf hipCdivf
 #define accConjf hipConjf
 #define ACC_DYNAMIC_SHARED(type, var) HIP_DYNAMIC_SHARED(type, var)
+
+#elif defined(SIRIUS_MUSA)
+using acc_complex_float_t  = muFloatComplex;
+using acc_complex_double_t = muDoubleComplex;
+#define make_accDoubleComplex make_muDoubleComplex
+#define make_accFloatComplex make_muFloatComplex
+#define accCadd muCadd
+#define accCsub muCsub
+#define accCmul muCmul
+#define accCdiv muCdiv
+#define accConj muConj
+#define accCaddf muCaddf
+#define accCsubf muCsubf
+#define accCmulf muCmulf
+#define accCdivf muCdivf
+#define accConjf muConjf
+#define ACC_DYNAMIC_SHARED(type, var) extern __shared__ type var[];
 #endif
 
 /// helper type traits to template kernel function
-#if defined(SIRIUS_CUDA) || defined(SIRIUS_ROCM)
+#if defined(SIRIUS_CUDA) || defined(SIRIUS_ROCM) || defined(SIRIUS_MUSA)
 template <typename T>
 struct GPU_Complex;
 
@@ -159,7 +191,7 @@ stack_backtrace()
 int
 num_devices();
 
-#if defined(SIRIUS_CUDA) || defined(SIRIUS_ROCM)
+#if defined(SIRIUS_CUDA) || defined(SIRIUS_ROCM) || defined(SIRIUS_MUSA)
 #define CALL_DEVICE_API(func__, args__)                                                                                \
     {                                                                                                                  \
         if (acc::num_devices()) {                                                                                      \
@@ -248,7 +280,10 @@ sync_stream(stream_id sid__)
 inline void
 reset()
 {
-#ifdef SIRIUS_CUDA
+#if defined(SIRIUS_CUDA)
+    CALL_DEVICE_API(ProfilerStop, ());
+#endif
+#if defined(SIRIUS_MUSA)
     CALL_DEVICE_API(ProfilerStop, ());
 #endif
     CALL_DEVICE_API(DeviceReset, ());
@@ -266,7 +301,7 @@ inline size_t
 get_free_mem()
 {
     size_t free{0};
-#if defined(SIRIUS_CUDA) || defined(SIRIUS_ROCM)
+#if defined(SIRIUS_CUDA) || defined(SIRIUS_ROCM) || defined(SIRIUS_MUSA)
     size_t total{0};
     CALL_DEVICE_API(MemGetInfo, (&free, &total));
 #endif
@@ -280,15 +315,17 @@ print_device_info(int device_id__, std::ostream& out__)
     cudaDeviceProp devprop;
 #elif defined(SIRIUS_ROCM)
     hipDeviceProp_t devprop;
+#elif defined(SIRIUS_MUSA)
+    musaDeviceProp devprop;
 #endif
 
     CALL_DEVICE_API(GetDeviceProperties, (&devprop, device_id__));
 
-#if defined(SIRIUS_CUDA) || defined(SIRIUS_ROCM)
+#if defined(SIRIUS_CUDA) || defined(SIRIUS_ROCM) || defined(SIRIUS_MUSA)
     int clockRate{-1};
     int memoryClockRate{-1};
 
-#if CUDA_VERSION < 13000 || defined(SIRIUS_ROCM)
+#if CUDA_VERSION < 13000 || defined(SIRIUS_ROCM) || defined(SIRIUS_MUSA)
     clockRate       = devprop.clockRate;
     memoryClockRate = devprop.memoryClockRate;
 #else
@@ -342,10 +379,14 @@ get_uuid(int device_id__)
     hipUUID uuid;
     CALL_DEVICE_API(DeviceGetUuid, (&uuid, device_id__));
     auto const& uuid_bytes = uuid.bytes;
+#elif defined(SIRIUS_MUSA)
+    musaDeviceProp devprop;
+    CALL_DEVICE_API(GetDeviceProperties, (&devprop, device_id__));
+    auto const& uuid_bytes = devprop.uuid.bytes;
 #endif
 
     std::stringstream s;
-#if defined(SIRIUS_CUDA) || defined(SIRIUS_ROCM)
+#if defined(SIRIUS_CUDA) || defined(SIRIUS_ROCM) || defined(SIRIUS_MUSA)
     for (int i = 0; i < 16; i++) {
         if (i == 4 || i == 6 || i == 8 || i == 10) {
             s << '-';
@@ -472,8 +513,7 @@ inline T*
 allocate(size_t size__)
 {
     T* ptr{nullptr};
-#if defined(SIRIUS_CUDA) || defined(SIRIUS_ROCM)
-    // CALL_DEVICE_API(Malloc, (&ptr, size__ * sizeof(T)));
+#if defined(SIRIUS_CUDA) || defined(SIRIUS_ROCM) || defined(SIRIUS_MUSA)
     if (acc::num_devices()) {
         acc_error_t error;
         error = GPU_PREFIX(Malloc)(&ptr, size__ * sizeof(T));
@@ -506,6 +546,9 @@ allocate_host(size_t size__)
 #if defined(SIRIUS_ROCM)
     CALL_DEVICE_API(HostMalloc, (&ptr, size__ * sizeof(T)));
 #endif
+#if defined(SIRIUS_MUSA)
+    CALL_DEVICE_API(MallocHost, (&ptr, size__ * sizeof(T)));
+#endif
     return ptr;
 }
 
@@ -518,6 +561,9 @@ deallocate_host(void* ptr__)
 #endif
 #if defined(SIRIUS_ROCM)
     CALL_DEVICE_API(HostFree, (ptr__));
+#endif
+#if defined(SIRIUS_MUSA)
+    CALL_DEVICE_API(FreeHost, (ptr__));
 #endif
 }
 
@@ -566,7 +612,6 @@ check_device_ptr(void const* ptr__)
 {
     cudaPointerAttributes attr;
     cudaError_t error = cudaPointerGetAttributes(&attr, ptr__);
-    // cudaGetLastError();
     if (error != cudaSuccess) {
         return false;
     }
@@ -578,9 +623,51 @@ check_device_ptr(void const* ptr__)
 
 #endif
 
+#if defined(SIRIUS_MUSA)
+template <typename T>
+inline void
+register_host(T* ptr__, size_t size__)
+{
+    assert(ptr__);
+    CALL_DEVICE_API(HostRegister, (ptr__, size__ * sizeof(T), musaHostRegisterMapped));
+}
+
+inline void
+unregister_host(void* ptr)
+{
+    CALL_DEVICE_API(HostUnregister, (ptr));
+}
+
+inline bool
+check_last_error()
+{
+    musaDeviceSynchronize();
+    musaError_t error = musaGetLastError();
+    if (error != musaSuccess) {
+        std::printf("MUSA error != musaSuccess\n");
+        return true;
+    }
+    return false;
+}
+
+inline bool
+check_device_ptr(void const* ptr__)
+{
+    musaPointerAttributes attr;
+    musaError_t error = musaPointerGetAttributes(&attr, ptr__);
+    if (error != musaSuccess) {
+        return false;
+    }
+    if (attr.devicePointer) {
+        return true;
+    }
+    return false;
+}
+#endif
+
 } // namespace acc
 
-#if defined(SIRIUS_CUDA) || defined(SIRIUS_ROCM)
+#if defined(SIRIUS_CUDA) || defined(SIRIUS_ROCM) || defined(SIRIUS_MUSA)
 extern "C" {
 void
 scale_matrix_rows_gpu(int nrow, int ncol, acc_complex_double_t* mtrx, double const* v);

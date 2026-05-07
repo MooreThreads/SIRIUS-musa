@@ -6,7 +6,7 @@
  * SPDX-License-Identifier: BSD-3-Clause
  */
 
-#if defined(SIRIUS_CUDA) || defined(SIRIUS_ROCM)
+#if defined(SIRIUS_CUDA) || defined(SIRIUS_ROCM) || defined(SIRIUS_MUSA)
 #include "acc_blas.hpp"
 
 namespace sirius {

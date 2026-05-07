@@ -28,6 +28,9 @@
 #if defined(SIRIUS_GPU) and defined(SIRIUS_CUDA)
 #include "core/acc/cusolver.hpp"
 #endif
+#if defined(SIRIUS_GPU) and defined(SIRIUS_MUSA)
+#include "core/acc/musolver.hpp"
+#endif
 #include "blas_lapack.h"
 #include "dmatrix.hpp"
 #include "linalg_spla.hpp"
@@ -1118,7 +1121,7 @@ wrap::potrf<ftn_double>(ftn_int n, ftn_double* A, ftn_int lda, ftn_int const* de
             break;
         }
         case lib_t::gpublas: {
-#if defined(SIRIUS_GPU) && defined(SIRIUS_CUDA)
+#if defined(SIRIUS_GPU) && (defined(SIRIUS_CUDA) || defined(SIRIUS_MUSA))
             acc::cusolver::potrf<ftn_double>(n, A, lda);
 #else
             RTE_THROW("not compiled with CUDA");
@@ -1166,7 +1169,7 @@ wrap::potrf<ftn_single>(ftn_int n, ftn_single* A, ftn_int lda, ftn_int const* de
             break;
         }
         case lib_t::gpublas: {
-#if defined(SIRIUS_GPU) && defined(SIRIUS_CUDA)
+#if defined(SIRIUS_GPU) && (defined(SIRIUS_CUDA) || defined(SIRIUS_MUSA))
             acc::cusolver::potrf<ftn_single>(n, A, lda);
 #else
             RTE_THROW("not compiled with CUDA");
@@ -1214,7 +1217,7 @@ wrap::potrf<ftn_double_complex>(ftn_int n, ftn_double_complex* A, ftn_int lda, f
             break;
         }
         case lib_t::gpublas: {
-#if defined(SIRIUS_GPU) && defined(SIRIUS_CUDA)
+#if defined(SIRIUS_GPU) && (defined(SIRIUS_CUDA) || defined(SIRIUS_MUSA))
             acc::cusolver::potrf<ftn_double_complex>(n, A, lda);
 #else
             RTE_THROW("not compiled with CUDA");
@@ -1262,7 +1265,7 @@ wrap::potrf<ftn_complex>(ftn_int n, ftn_complex* A, ftn_int lda, ftn_int const* 
             break;
         }
         case lib_t::gpublas: {
-#if defined(SIRIUS_GPU) && defined(SIRIUS_CUDA)
+#if defined(SIRIUS_GPU) && (defined(SIRIUS_CUDA) || defined(SIRIUS_MUSA))
             acc::cusolver::potrf<ftn_complex>(n, A, lda);
 #else
             RTE_THROW("not compiled with CUDA");
@@ -1310,7 +1313,7 @@ wrap::trtri<ftn_double>(ftn_int n, ftn_double* A, ftn_int lda, ftn_int const* de
             break;
         }
         case lib_t::gpublas: {
-#if defined(SIRIUS_GPU) && defined(SIRIUS_CUDA)
+#if defined(SIRIUS_GPU) && (defined(SIRIUS_CUDA) || defined(SIRIUS_MUSA))
             acc::cusolver::trtri<ftn_double>(n, A, lda);
 #else
             RTE_THROW("not compiled with CUDA");
@@ -1358,7 +1361,7 @@ wrap::trtri<ftn_single>(ftn_int n, ftn_single* A, ftn_int lda, ftn_int const* de
             break;
         }
         case lib_t::gpublas: {
-#if defined(SIRIUS_GPU) && defined(SIRIUS_CUDA)
+#if defined(SIRIUS_GPU) && (defined(SIRIUS_CUDA) || defined(SIRIUS_MUSA))
             acc::cusolver::trtri<ftn_single>(n, A, lda);
 #else
             RTE_THROW("not compiled with CUDA");
@@ -1406,7 +1409,7 @@ wrap::trtri<ftn_double_complex>(ftn_int n, ftn_double_complex* A, ftn_int lda, f
             break;
         }
         case lib_t::gpublas: {
-#if defined(SIRIUS_GPU) && defined(SIRIUS_CUDA)
+#if defined(SIRIUS_GPU) && (defined(SIRIUS_CUDA) || defined(SIRIUS_MUSA))
             acc::cusolver::trtri<ftn_double_complex>(n, A, lda);
 #else
             RTE_THROW("not compiled with CUDA");
@@ -1454,7 +1457,7 @@ wrap::trtri<ftn_complex>(ftn_int n, ftn_complex* A, ftn_int lda, ftn_int const* 
             break;
         }
         case lib_t::gpublas: {
-#if defined(SIRIUS_GPU) && defined(SIRIUS_CUDA)
+#if defined(SIRIUS_GPU) && (defined(SIRIUS_CUDA) || defined(SIRIUS_MUSA))
             acc::cusolver::trtri<ftn_complex>(n, A, lda);
 #else
             RTE_THROW("not compiled with CUDA");

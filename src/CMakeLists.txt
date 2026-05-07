@@ -6,7 +6,7 @@ if(SIRIUS_CREATE_FORTRAN_BINDINGS)
   set(_FSOURCES "api/sirius_api.cpp;api/sirius.f90")
 endif()
 
-if(SIRIUS_USE_CUDA OR SIRIUS_USE_ROCM)
+if(SIRIUS_USE_CUDA OR SIRIUS_USE_ROCM OR SIRIUS_USE_MUSA)
   set(_CUSOURCES
     "core/gpu_kernels/augmentation_operator.cu"
     "core/gpu_kernels/create_beta_gk.cu"
@@ -74,6 +74,7 @@ set(_SOURCES
   "core/acc/acc.cpp"
   "core/acc/acc_blas.cpp"
   "core/acc/cusolver.cpp"
+  "core/acc/musolver.cpp"
   "core/acc/rocsolver.cpp"
   "core/profiler.cpp"
   "core/rt_graph.cpp"
@@ -92,12 +93,22 @@ set(_SOURCES
 add_library(sirius_cxx "${_SOURCES};${_CUSOURCES};")
 target_compile_features(sirius_cxx PUBLIC cxx_std_17)
 target_compile_features(sirius_cxx PUBLIC c_std_99)
-target_compile_features(sirius_cxx PUBLIC cuda_std_17)
+if(SIRIUS_USE_CUDA)
+  target_compile_features(sirius_cxx PUBLIC cuda_std_17)
+endif()
 set_target_properties(sirius_cxx PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 if(SIRIUS_USE_ROCM)
   set_source_files_properties(${_CUSOURCES} PROPERTIES LANGUAGE HIP)
   #  set_target_properties(sirius_cxx PROPERTIES HIP_ARCHITECTURES ${CMAKE_HIP_ARCHITECTURES})
+endif()
+
+if(SIRIUS_USE_MUSA)
+  foreach(_cu_src ${_CUSOURCES})
+    set_source_files_properties(${_cu_src} PROPERTIES LANGUAGE CXX)
+    set_source_files_properties(${_cu_src} PROPERTIES COMPILE_OPTIONS "-x;musa")
+  endforeach()
+  target_include_directories(sirius_cxx SYSTEM PUBLIC ${MUSAToolkit_INCLUDE_DIRS})
 endif()
 
 if(SIRIUS_USE_CUDA)
@@ -126,6 +137,7 @@ target_link_libraries(sirius_cxx PUBLIC ${GSL_LIBRARY}
   $<$<BOOL:${SIRIUS_USE_MEMORY_POOL}>:umpire>
   $<$<BOOL:${SIRIUS_USE_NVTX}>:CUDA::nvtx3>
   $<TARGET_NAME_IF_EXISTS:sirius::cudalibs>
+  $<TARGET_NAME_IF_EXISTS:sirius::musalibs>
   $<$<BOOL:${SIRIUS_USE_ROCM}>:roc::rocsolver>
   $<$<BOOL:${SIRIUS_USE_ROCM}>:roc::rocblas>
   $<$<BOOL:${SIRIUS_USE_ROCM}>:hip::host>
@@ -147,6 +159,7 @@ target_compile_definitions(sirius_cxx PUBLIC
   $<$<BOOL:${SIRIUS_USE_NVTX}>:SIRIUS_CUDA_NVTX>
   $<$<BOOL:${SIRIUS_USE_MAGMA}>:SIRIUS_MAGMA>
   $<$<BOOL:${SIRIUS_USE_ROCM}>:SIRIUS_GPU SIRIUS_ROCM>
+  $<$<BOOL:${SIRIUS_USE_MUSA}>:SIRIUS_GPU SIRIUS_MUSA>
   $<$<BOOL:${SIRIUS_USE_VDWXC}>:SIRIUS_USE_VDWXC>
   $<$<BOOL:${SIRIUS_USE_PUGIXML}>:SIRIUS_USE_PUGIXML>
   $<$<BOOL:${SIRIUS_USE_FP32_BOOL}>:SIRIUS_USE_FP32>

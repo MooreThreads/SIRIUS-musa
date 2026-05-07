@@ -52,6 +52,28 @@ error_message(acc::blas_api::status_t status)
         }
     }
 }
+#elif defined(SIRIUS_MUSA)
+inline const char*
+error_message(acc::blas_api::status_t status)
+{
+    switch (status) {
+        case MUBLAS_STATUS_SUCCESS: {
+            return "success";
+        }
+        case MUBLAS_STATUS_INVALID_HANDLE: {
+            return "the library was not initialized";
+        }
+        case MUBLAS_STATUS_INVALID_VALUE: {
+            return "the parameters m,n,k<0";
+        }
+        case MUBLAS_STATUS_INTERNAL_ERROR: {
+            return "internal error";
+        }
+        default: {
+            return "mublas status unknown";
+        }
+    }
+}
 #else
 inline const char*
 error_message(acc::blas_api::status_t status)

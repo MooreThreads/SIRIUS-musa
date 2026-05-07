@@ -16,6 +16,8 @@
 #include "core/acc/cusolver.hpp"
 #elif defined(SIRIUS_ROCM)
 #include "core/acc/rocsolver.hpp"
+#elif defined(SIRIUS_MUSA)
+#include "core/acc/musolver.hpp"
 #endif
 
 namespace sirius {
@@ -53,6 +55,21 @@ getrf(int m, int n, acc_complex_double_t* A, int* devIpiv, int lda)
     acc::copyout(&cpuInfo, devInfo, 1);
     acc::deallocate(devInfo);
     return cpuInfo;
+#elif defined(SIRIUS_MUSA)
+    auto& handle = cusolver::cusolver_handle();
+    int* devInfo = acc::allocate<int>(1);
+
+    int lwork;
+    CALL_CUSOLVER(musolverDnZgetrf_bufferSize, (handle, m, n, A, lda, &lwork));
+    auto workspace = acc::allocate<muDoubleComplex>(lwork);
+    CALL_CUSOLVER(musolverDnZgetrf,
+                  (handle, m, n, reinterpret_cast<muDoubleComplex*>(A), lda, workspace, devIpiv, devInfo));
+    acc::deallocate(workspace);
+
+    int cpuInfo;
+    acc::copyout(&cpuInfo, devInfo, 1);
+    acc::deallocate(devInfo);
+    return cpuInfo;
 #endif
 }
 
@@ -79,6 +96,22 @@ getrs(char trans, int n, int nrhs, const acc_complex_double_t* A, int lda, const
     auto& handle = rocsolver::rocsolver_handle();
     rocsolver::zgetrs(handle, trans, n, nrhs, const_cast<acc_complex_double_t*>(A), lda, devIpiv, B, ldb);
     return 0;
+#elif defined(SIRIUS_MUSA)
+    auto& handle = cusolver::cusolver_handle();
+    int* devInfo = acc::allocate<int>(1);
+
+    mublasOperation_t op = blas::get_gpublasOperation_t(trans);
+
+    CALL_CUSOLVER(musolverDnZgetrs, (handle, op, n, nrhs, reinterpret_cast<muDoubleComplex*>(const_cast<acc_complex_double_t*>(A)),
+                  lda, devIpiv, reinterpret_cast<muDoubleComplex*>(B), ldb, devInfo));
+
+    int cpuInfo;
+    acc::copyout(&cpuInfo, devInfo, 1);
+    acc::deallocate(devInfo);
+    if (cpuInfo != 0) {
+        RTE_THROW("Error: musolver LU solve (Zgetrs) failed. " + std::to_string(cpuInfo));
+    }
+    return cpuInfo;
 #endif
 }
 

@@ -72,28 +72,47 @@ class CUDA_timers_wrapper
 class CUDA_timer
 {
   private:
+#if defined(SIRIUS_CUDA)
     cudaEvent_t e_start_;
     cudaEvent_t e_stop_;
+#elif defined(SIRIUS_MUSA)
+    musaEvent_t e_start_;
+    musaEvent_t e_stop_;
+#endif
     bool active_;
     std::string label_;
 
     void
     start()
     {
+#if defined(SIRIUS_CUDA)
         cudaEventCreate(&e_start_);
         cudaEventCreate(&e_stop_);
         cudaEventRecord(e_start_, 0);
+#elif defined(SIRIUS_MUSA)
+        musaEventCreate(&e_start_);
+        musaEventCreate(&e_stop_);
+        musaEventRecord(e_start_, 0);
+#endif
     }
 
     void
     stop()
     {
         float time;
+#if defined(SIRIUS_CUDA)
         cudaEventRecord(e_stop_, 0);
         cudaEventSynchronize(e_stop_);
         cudaEventElapsedTime(&time, e_start_, e_stop_);
         cudaEventDestroy(e_start_);
         cudaEventDestroy(e_stop_);
+#elif defined(SIRIUS_MUSA)
+        musaEventRecord(e_stop_, 0);
+        musaEventSynchronize(e_stop_);
+        musaEventElapsedTime(&time, e_start_, e_stop_);
+        musaEventDestroy(e_start_);
+        musaEventDestroy(e_stop_);
+#endif
         cuda_timers_wrapper().add_measurment(label_, time);
         active_ = false;
     }

@@ -360,7 +360,7 @@ Simulation_context::initialize()
     }
 
     std::string evsn[] = {std_evp_solver_name(), gen_evp_solver_name()};
-#if defined(SIRIUS_CUDA)
+#if defined(SIRIUS_CUDA) || defined(SIRIUS_MUSA)
     bool is_cuda{true};
 #else
     bool is_cuda{false};
