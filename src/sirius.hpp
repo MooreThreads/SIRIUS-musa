@@ -19,8 +19,10 @@
 #endif
 
 #include "core/omp.hpp"
-#if defined(SIRIUS_GPU) && (defined(SIRIUS_CUDA) || defined(SIRIUS_MUSA))
+#if defined(SIRIUS_GPU) && defined(SIRIUS_CUDA)
 #include "core/acc/cusolver.hpp"
+#elif defined(SIRIUS_GPU) && defined(SIRIUS_MUSA)
+#include "core/acc/musolver.hpp"
 #endif
 #include "core/la/linalg_spla.hpp"
 #include "core/cmd_args.hpp"

@@ -263,7 +263,8 @@ if(SIRIUS_USE_MUSA)
   message(STATUS "MUSA Toolkit found: ${MUSAToolkit_LIBRARY_DIR}")
   if(NOT TARGET sirius::musalibs)
     add_library(sirius::musalibs INTERFACE IMPORTED)
-    target_link_libraries(sirius::musalibs INTERFACE MUSA::musart MUSA::mublas MUSA::mufft MUSA::musolver)
+    target_link_libraries(sirius::musalibs INTERFACE MUSA::musart MUSA::mublas MUSA::mufft MUSA::musolver
+      "${MUSAToolkit_LIBRARY_DIR}/stubs/libmusa.so")
   endif()
 endif()
 
